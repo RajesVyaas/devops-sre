@@ -1,0 +1,21 @@
+groups:
+  - name: slo-and-saturation
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.02
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "5xx error ratio above 2% for 10m"
+          runbook: "devops-sre/incident-management/runbook-template.md"
+      - alert: HighP95Latency
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 1
+        for: 10m
+        labels: { severity: ticket }
+      - alert: NodeDiskFillingUp
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs"}[6h], 24*3600) < 0
+        for: 30m
+        labels: { severity: ticket }
+      - alert: PodCrashLooping
+        expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+        labels: { severity: page }

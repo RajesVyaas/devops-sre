@@ -1,0 +1,22 @@
+pipeline {
+  agent any
+  options { timestamps(); timeout(time: 30, unit: 'MINUTES') }
+  stages {
+    stage('Build')  { steps { sh 'docker build -t app:${GIT_COMMIT} .' } }
+    stage('Test')   { steps { sh 'make test' } }
+    stage('Scan')   { steps { sh 'trivy image --exit-code 1 --severity HIGH,CRITICAL app:${GIT_COMMIT}' } }
+    stage('Deploy to staging') {
+      when { branch 'main' }
+      steps { sh './scripts/deploy.sh staging ${GIT_COMMIT}' }
+    }
+    stage('Approve prod') {
+      when { branch 'main' }
+      steps { input message: 'Deploy to production?' }
+    }
+    stage('Deploy to prod') {
+      when { branch 'main' }
+      steps { sh './scripts/deploy.sh prod ${GIT_COMMIT}' }
+    }
+  }
+  post { failure { echo 'Notify on-call channel here' } }
+}
